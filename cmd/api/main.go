@@ -37,7 +37,7 @@ func main() {
 		Users:      userRepo,
 		Sessions:   sessionRepo,
 		Security:   repository.NewSecurityRepository(db),
-		Mail:       mail.New(cfg.ResendAPIKey, cfg.MailFrom),
+		Mail:       mail.New(cfg.Mail),
 		Token:      tokenMaker,
 		TOTP:       totp.NewBox(cfg.JWTSecret),
 		RefreshTTL: cfg.RefreshDuration,
@@ -64,7 +64,7 @@ func main() {
 	automationHandler := handler.NewAutomationHandler(recurringSvc, service.NewImportService(ledgerRepo, ledgerSvc))
 	handler.RegisterRoutes(r, userHandler, ledgerHandler, reportHandler, shareHandler, creditHandler, automationHandler, tokenMaker)
 	notifySvc := service.NewNotifyService(repository.NewNotifyRepository(db), reportSvc, recurringSvc,
-		service.NewCreditService(ledgerRepo, ledgerSvc), mail.New(cfg.ResendAPIKey, cfg.MailFrom), cfg.AppURL)
+		service.NewCreditService(ledgerRepo, ledgerSvc), mail.New(cfg.Mail), cfg.AppURL)
 	notifySvc.StartJob(context.Background(), time.Hour)
 	handler.RegisterNotifyRoutes(r, handler.NewNotifyHandler(notifySvc), tokenMaker)
 	var ai service.LLM // stays nil without a key: the assistant answers 503

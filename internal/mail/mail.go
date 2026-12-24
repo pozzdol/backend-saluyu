@@ -1,5 +1,5 @@
-// Package mail sends transactional email through the Resend API, or prints it to the log
-// when no API key is configured (development).
+// Package mail sends transactional email through SMTP or the Resend API, or prints it to the
+// log when neither is configured (development).
 package mail
 
 import (
@@ -67,19 +67,29 @@ type Sender interface {
 	Send(ctx context.Context, m Message) error
 }
 
-// New picks Resend when apiKey is set, the log otherwise.
-func New(apiKey, from string) Sender {
-	if apiKey == "" {
-		return Log{}
+type Config struct {
+	From                             string
+	SMTPAddr, SMTPUser, SMTPPassword string
+	ResendAPIKey                     string
+}
+
+// New picks SMTP when its password is set, then Resend, then the log.
+func New(c Config) Sender {
+	switch {
+	case c.SMTPPassword != "":
+		// Google shows app passwords in groups of four; the spaces are not part of them.
+		return &SMTP{addr: c.SMTPAddr, user: c.SMTPUser, password: strings.ReplaceAll(c.SMTPPassword, " ", ""), from: c.From}
+	case c.ResendAPIKey != "":
+		return &Resend{key: c.ResendAPIKey, from: c.From, client: &http.Client{Timeout: 10 * time.Second}}
 	}
-	return &Resend{key: apiKey, from: from, client: &http.Client{Timeout: 10 * time.Second}}
+	return Log{}
 }
 
 // Log prints the email instead of sending it, so reset links work in development.
 type Log struct{}
 
 func (Log) Send(_ context.Context, m Message) error {
-	log.Printf("mail (not sent, RESEND_API_KEY empty) to=%s subject=%q\n%s", m.To, m.Subject, m.Text)
+	log.Printf("mail (not sent, SMTP_PASSWORD and RESEND_API_KEY empty) to=%s subject=%q\n%s", m.To, m.Subject, m.Text)
 	return nil
 }
 
